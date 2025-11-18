@@ -187,12 +187,11 @@ Statistical tests confirm it:
 
 **Yet CLV is perfectly explainable.**
 
-The CLV model behaves exactly as a textbook example.
+The CLV model behaves exactly as definition.
 
-This contrast makes churn look **suspiciously synthetic or poorly specified**.
+This contrast makes churn look **poorly specified**.
 
 In a real e-commerce environment, you would expect at least some directional relationship:
-
 - Lower satisfaction → higher churn
 - Fewer purchases / lower value → higher churn
 - Longer time since last purchase → higher churn
@@ -224,33 +223,6 @@ If this were a real business problem, the next move would be:
 
 This project is an R-powered investigation into an e-commerce dataset where **CLV behaves like economics, but churn behaves like chaos** — and the whole point is to figure out why.
 
----
-
-## Getting Started
-
-### Prerequisites
-
-- R (version 4.0 or higher recommended)
-- RStudio (optional but recommended)
-
-### Installation
-
-1. Clone this repository:
-```bash
-git clone https://github.com/yourusername/ecommerce-data-diagnostics.git
-cd ecommerce-data-diagnostics
-```
-
-2. Install required R packages:
-```r
-install.packages(c("dplyr", "tidyverse", "corrplot", "ggcorrplot", 
-                   "Hmisc", "Quarto"))
-```
-
-3. Run the analysis scripts in order (as documented in the project structure)
-
----
-
 ## Project Structure
 
 ```
@@ -270,20 +242,7 @@ install.packages(c("dplyr", "tidyverse", "corrplot", "ggcorrplot",
 └── ...
 ```
 
----
-
-## License
-
-[Specify your license here]
-
----
-
-## Contributing
-
-Contributions, issues, and feature requests are welcome!
-
----
 
 ## Author
 
-[Your name/contact information]
+[SujalDinkarChorage | csujal999@gmail.com]
