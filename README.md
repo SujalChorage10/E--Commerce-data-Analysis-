@@ -3,6 +3,7 @@
 > *"What on earth is wrong with this data?"*
 
 This R project is a little different from a typical churn model.
+Data Source: Kaggle
 
 Instead of bragging about sky-high accuracy, it's a data detective story about an e-commerce dataset where:
 
