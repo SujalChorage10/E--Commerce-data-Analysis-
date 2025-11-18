@@ -1,0 +1,431 @@
+---
+title: "ecommercedata_research project"
+format: pdf
+editor: visual
+---
+
+## Quarto
+
+## **Importing Dataset:**
+
+```{r}
+
+#Importing Dataset
+ecom_data= read.csv("C:/Users/Sujal/Desktop/PACE UNIVERSITY/Marketing Research- SEM 3/ecommercedata_research project.csv")
+
+head(ecom_data)
+
+```
+
+## **Finding the correlation between the attributes**
+
+```{r}
+
+# Select numeric columns only
+numeric_data= ecom_data[sapply(ecom_data, is.numeric)]
+#print(numeric_data)
+
+# Compute correlation matrix
+corr_matrix <- cor(numeric_data, use = "complete.obs")
+print(corr_matrix)
+
+
+#install.packages("corrplot")
+library(corrplot)
+
+# Basic correlation plot
+corrplot(corr_matrix, method = "color", type = "upper",
+         tl.col = "black", tl.srt = 45)
+
+
+#install.packages("ggcorrplot")
+library(ggcorrplot)
+
+ggcorrplot(corr_matrix, 
+           method = "circle", 
+           type = "lower", 
+           lab = TRUE, 
+           lab_size = 3, 
+           colors = c("red", "white", "blue"), 
+           title = "Correlation Plot of Numeric Variables",
+           ggtheme = ggplot2::theme_minimal)
+```
+
+*Analysis:*
+
+*1.Most variables have correlations \< ±0.1,suggesting independence and low risk of multicollinearity.*
+
+*2.Indicates churn may depend on multiple interactions rather than single predictors*
+
+*3.Suggests higher satisfaction might relate to slightly lower churn (though very weak)*
+
+## **Correlations with p-values:**
+
+```{r}
+
+#install.packages("Hmisc")
+library(Hmisc)
+
+# Correlation matrix + p-values
+corr_res <- rcorr(as.matrix(numeric_data))
+
+# Correlation coefficients
+corr_res$r
+
+# P-values for each pair
+corr_res$P
+```
+
+Analysis:
+
+-   The correlation analysis was conducted to examine the linear relationships among key numerical variables in the dataset, including age, annual income, total purchases, average purchase value, days since last purchase, customer satisfaction, and churn. The results revealed that all correlation coefficients ranged between -0.05 and +0.03, indicating **very weak or negligible relationships** among the variables. This suggests that no single factor exhibits a strong linear association with churn. Furthermore, the absence of high inter-variable correlations implies **low multicollinearity**, allowing all predictors to be retained for further modeling. Overall, these findings indicate that **customer churn is likely influenced by complex, non-linear interactions** rather than individual demographic or transactional factors.
+
+-   The p-value analysis from the correlation matrix revealed that **none of the variable pairs exhibit statistically significant relationships (p \> 0.05)**. This indicates that the observed correlations are not strong enough to infer meaningful linear associations. Consequently, it can be concluded that **customer churn and related behavioral or demographic variables operate largely independently**, emphasizing the need for **multivariate or non-linear modeling approaches** to uncover deeper patterns
+
+## **Logistic regression: which variables predict churn(numeric variables)?**
+
+```{r}
+# Make churn a factor for classification
+ecom_data$churn <- as.factor(ecom_data$churn)
+
+# Fit logistic regression with numeric predictors
+logit_model <- glm(churn ~ age + annual_income + total_purchases +
+                     avg_purchase_value + days_since_last_purchase +
+                     customer_satisfaction,
+                   data = ecom_data,
+                   family = binomial)
+
+summary(logit_model)
+
+```
+
+Analysis:
+
+-   All **p-values \> 0.05**, meaning **none of the predictors are statistically significant**.
+
+-   This confirms earlier findings from your **correlation analysis** — no strong linear or individual effects.
+
+-   The **direction of coefficients** (signs) makes intuitive sense (e.g., older age & higher purchases slightly reduce churn), but the effects are **too weak** to be reliable
+
+-   **No statistically significant predictors** of churn were identified among the numeric variables tested.
+
+## **Logistic regression: which variables predict churn(Categorical +numeric variables)?**
+
+```{r}
+
+# Make churn a factor for classification
+ecom_data$churn <- as.factor(ecom_data$churn)
+
+# Fit logistic regression with numeric predictors
+logit_model <- glm(churn ~ age + gender+ annual_income + total_purchases +
+                     avg_purchase_value + days_since_last_purchase +
+                     customer_satisfaction,
+                   data = ecom_data,
+                   family = binomial)
+
+summary(logit_model)
+
+```
+
+**Goal:** Estimate how demographic and behavioral variables—including gender—affect the likelihood of customer churn.
+
+-   **No variable is statistically significant (p \> 0.05)** — meaning none of the included predictors, including gender, have a meaningful standalone impact on churn.
+
+<!-- -->
+
+-   The **negative signs** for `age`, `total_purchases`, and `avg_purchase_value` make intuitive sense — older, frequent, and higher-value buyers are *slightly* less likely to churn.
+
+<!-- -->
+
+-   However, the **magnitude and statistical confidence** are very weak, suggesting **low predictive strength**.
+
+<!-- -->
+
+-   The **model fit is poor** — residual deviance barely improves over null deviance, meaning most variation in churn remains unexplained.
+
+<!-- -->
+
+-   This suggests **churn is likely influenced by unobserved or categorical behavioral factors** (e.g., membership tier, product type, campaign response, or recency-frequency interactions) rather than linear numeric relationships.
+
+## Engineering new variable : Monetary Value
+
+```{r}
+
+# Load necessary library
+library(dplyr)
+
+# View column names to confirm structure
+names(ecom_data)
+
+# Create a new variable: Monetary Value = Total purchase * Average purchase
+ecom_data <- ecom_data %>%
+  mutate(Monetary_Value =total_purchases*avg_purchase_value)
+
+# View first few rows to confirm
+head(ecom_data[, c("total_purchases", "avg_purchase_value", "Monetary_Value")])
+
+# Optional: Save updated dataset
+write.csv(ecom_data, "ecom_data_with_monetary_value.csv", row.names = FALSE)
+
+```
+
+Monetary value = Total Purchase \* Average purchase Value
+
+## Engineering new variable : Banding of Days since last purchase
+
+```{r}
+
+ecom_data_new <- read.csv("C:/Users/Sujal/Downloads/ecom_data_with_monetary_value.csv")
+
+# Create purchase period banding based on days_since_last_purchase
+ecom_data_new$purchase_period <- cut(
+  ecom_data_new$days_since_last_purchase,
+  breaks = seq(0, max(ecom_data$days_since_last_purchase, na.rm = TRUE) + 30, by = 30),
+  labels = paste("Purchased in last", 1:ceiling(max(ecom_data_new$days_since_last_purchase, na.rm = TRUE)/30), "month"),
+  include.lowest = TRUE,
+  right = FALSE
+)
+
+names(ecom_data_new)
+
+# Save the new dataset to your working directory
+write.csv(ecom_data_new, "ecom_data_with_purchase_period.csv", row.names = FALSE)
+
+```
+
+\*Banding was done for "day since last purchase" to simply the EDA visualisation
+
+## Engineering new variable : Banding of annual income
+
+```{r}
+
+ecom_data_new1 <- read.csv("C:/Users/Sujal/Downloads/ecom_data_with_purchase_period.csv")
+
+# Create income banding
+ecom_data_new1$income_band <- cut(
+  ecom_data_new1$annual_income,
+  breaks = c(0, 20000, 40000, 80000, 100000),
+  labels = c("Low Income", "Lower-Middle Income", "Upper-Middle Income", "High Income"),
+  include.lowest = TRUE
+)
+
+# View sample
+head(ecom_data_new1[, c("annual_income", "income_band")])
+
+write.csv(ecom_data_new1, "ecom_data_with_income_band_new1download.csv", row.names = FALSE)
+
+```
+
+\*Income banding was done to simply the EDA visualisation
+
+## Engineering new variable : Create Purchase Frequency
+
+```{r}
+
+ecom_data_new2 <- read.csv("C:/Users/Sujal/Downloads/ecom_data_with_income_band_new1download.csv")
+
+
+# Load necessary library
+library(dplyr)
+
+# Add purchase_frequency column (assuming data is annual)
+ecom_data_new2 <- ecom_data_new2 %>%
+  mutate(purchase_frequency = total_purchases / 12)  # Purchases per month
+
+# View first few rows to confirm the new column
+head(ecom_data_new2)
+
+write.csv(ecom_data_new2, "ecom_data_with_purchase_frequency_download2.csv", row.names = FALSE)
+
+```
+
+**Modification done in dataset:**
+
+Added Purchase frequency column which would be helpful to calculate CLV. We have created the average of purchase frequency by dividing it by 12. That is, no. of purchases done per month metrics. As the dataset captures purchase pattern of 12 months.
+
+## Engineering new variable : Create Customer Lifetime Value
+
+```{r}
+
+ecom_data_new3 <- read.csv("C:/Users/Sujal/Downloads/ecom_data_with_purchase_frequency_download2.csv")
+
+# Load necessary library
+library(dplyr)
+
+# Add purchase_frequency and CLV columns
+ecom_data_new3 <- ecom_data_new3 %>%
+  mutate(
+     CLV = avg_purchase_value * purchase_frequency * 2 # simple CLV formula
+  )
+
+# View first few rows to verify
+head(ecom_data_new3)
+
+
+write.csv(ecom_data_new3, "ecom_data_with_CLV.csv", row.names = FALSE)
+
+
+```
+
+Formula for CLV (Customer Lifetime Value):
+
+Average Purchase Value \* Average Purchase frequency\* Average Customer lifespan
+
+Note: Here for this E-commerce business we have assumed the lifespan is 2 years
+
+## Creating Corelation plot with the engineered variable to understand the dependancy
+
+```{r}
+
+
+# Load required libraries
+#install.packages("tidyverse")
+library(tidyverse)
+library(ggcorrplot)
+
+# Import dataset
+ecom_data_clv <- read.csv("C:/Users/Sujal/Downloads/ecom_data_with_CLV.csv")
+
+head(ecom_data_clv)
+
+# Select only numeric columns
+numeric_data <- ecom_data_clv %>% 
+  select(where(is.numeric))
+
+# Compute correlation matrix
+corr_matrix <- cor(numeric_data, use = "complete.obs")
+
+# Plot correlation heatmap
+ggcorrplot(
+  corr_matrix,
+  hc.order = TRUE,            # hierarchical clustering order
+  type = "lower",             # show lower triangle
+  lab = TRUE,                 # display correlation coefficients
+  lab_size = 3,
+  colors = c("red", "white", "blue"),  # color gradient
+  title = "Correlation Plot for ecom_data_with_CLV.csv",
+  ggtheme = ggplot2::theme_minimal()
+)
+
+
+
+```
+
+Analysis:
+
+| Variable Pair | Correlation | Interpretation |
+|-------------------|------------------|------------------------------------|
+| `avg_purchase_value` ↔ `CLV` | 0.79 | Customers with higher average purchase value have significantly higher Customer Lifetime Value (CLV). This is expected, as CLV is calculated using purchase value and frequency. |
+| `avg_purchase_value` ↔ `Monetary_Value` | 0.79 | Both metrics move together average purchase directly influences total monetary contribution. |
+| `total_purchases` ↔ `purchase_frequency` | 1.00 | Perfect correlation, likely because purchase frequency was derived from total purchases (as you calculated earlier using `total_purchases / 12`). |
+| `total_purchases` ↔ `Monetary_Value` | 0.54 | Customers who purchase more often tend to contribute higher total spend. |
+| `total_purchases` ↔ `CLV` | 0.54 | Reinforces that frequency is an important component of lifetime value. |
+
+## **Understanding factors driving CLV: Running Regression model**
+
+```{r}
+
+# Example in R
+model <- lm(CLV ~ avg_purchase_value + purchase_frequency + customer_satisfaction + annual_income + days_since_last_purchase, data = ecom_data_clv)
+summary(model)
+
+
+############################OTHER
+
+# Make CLV a factor for classification
+ecom_data_clv$churn <- as.factor(ecom_data_clv$churn)
+
+# Fit logistic regression with numeric predictors
+logit_model_1 <- glm(churn ~ avg_purchase_value + purchase_frequency + customer_satisfaction + annual_income + Monetary_Value+CLV +days_since_last_purchase,
+                   data = ecom_data_clv,
+                   family = binomial)
+
+summary(logit_model_1)
+
+
+```
+
+Analysis:
+
+-   For every 1-unit increase in average purchase value, CLV increases by 1.65 units, holding other factors constant. This is highly significant — the strongest predictor.
+
+-   For every 1-unit increase in purchase frequency (likely per month), CLV increases by 224.6 units. Extremely impactful and significant.
+
+## **Understanding factors driving Churn: Running Regression model**
+
+```{r}
+
+logit_model <- glm(churn ~ avg_purchase_value + total_purchases + customer_satisfaction + CLV +days_since_last_purchase, 
+                   data = ecom_data_clv, family = binomial)
+summary(logit_model)
+
+```
+
+Analysis:
+
+-   The churn model shows no statistically significant predictors and limited explanatory power.
+
+-   Behavioral and CLV-related variables explain spending well but not churn.
+
+-   Churn likely depends on nonlinear or categorical patterns — consider machine learning models or feature engineering for better accuracy.
+
+## EXPLORATORY DATA ANALYSIS
+
+```{r}
+
+summary(ecom_data_clv)
+
+```
+
+```{r}
+
+hist(ecom_data_clv$avg_purchase_value, main="Average Purchase Value", col="skyblue")
+hist(ecom_data_clv$days_since_last_purchase, main="Days Since Last Purchase", col="orange")
+
+```
+
+```{r}
+plot(ecom_data_clv$avg_purchase_value, ecom_data_clv$CLV)
+plot(ecom_data_clv$customer_satisfaction, ecom_data_clv$total_purchases)
+
+```
+
+```{r}
+table(ecom_data_clv$gender)
+table(ecom_data_clv$churn)
+prop.table(table(ecom_data_clv$churn))
+
+```
+
+```{r}
+barplot(table(ecom_data_clv$gender), main="Gender Distribution")
+barplot(table(ecom_data_clv$churn), main="Churn Distribution")
+
+```
+
+```{r}
+
+library(ggplot2)
+
+  ggplot(ecom_data_clv, aes(x = customer_satisfaction, y = churn)) +
+  geom_point(alpha = 0.6, color = "steelblue") +
+  geom_smooth(method = "lm", se = FALSE, color = "darkred") +
+  labs(
+    title = "Relationship Between Customer Satisfaction and Churn",
+    x = "Customer Satisfaction Score",
+    y = "Churn (0 = Active, 1 = Churned)"
+  ) +
+  theme_minimal()
+
+```
+
+```{r}
+
+
+cor(ecom_data_clv$customer_satisfaction, ecom_data_clv$churn)
+
+
+```
+
+```{}
+```
